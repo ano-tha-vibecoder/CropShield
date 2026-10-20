@@ -1,0 +1,4 @@
+{
+  "@@note": "isiNdebele UI strings. Copy keys from en.json and translate; missing keys fall back to English.",
+  "home_greeting": "Salibonani"
+}

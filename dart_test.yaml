@@ -1,0 +1,6 @@
+# `release` tests gate a pilot build (e.g. every advice record reviewed).
+# They are expected to fail until the content work is done.
+#   day-to-day:     flutter test --exclude-tags release
+#   before release: flutter test
+tags:
+  release:
