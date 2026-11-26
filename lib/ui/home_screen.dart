@@ -66,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Align(
               alignment: Alignment.centerLeft,
-              child: Pill(text: s.t('works_offline'), colors: OutcomeColors.healthy, icon: IconlyBold.shieldDone),
+              child: Pill(text: s.t('works_offline'), colors: context.tones.healthy, icon: IconlyBold.shieldDone),
             ),
             const SizedBox(height: 12),
             _CropPicker(onPick: (crop) => _open(CaptureScreen(crop: crop))),
@@ -75,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(IconlyLight.camera, color: OutcomeColors.watch.$2, size: 26),
+                  Icon(IconlyLight.camera, color: context.tones.watch.$2, size: 26),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -40,7 +40,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           if (all.isEmpty) {
             return Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(IconlyLight.timeCircle, size: 48, color: OutcomeColors.unsure.$2),
+                Icon(IconlyLight.timeCircle, size: 48, color: context.tones.unsure.$2),
                 const SizedBox(height: 12),
                 Text(s.t('history_empty')),
               ]),

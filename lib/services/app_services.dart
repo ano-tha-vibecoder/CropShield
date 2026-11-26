@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -41,6 +42,23 @@ class AppSettings extends ChangeNotifier {
   Future<void> setLanguage(String lang) async {
     strings = Strings.fromJson(lang, await rootBundle.loadString('assets/i18n/$lang.json'), _english);
     await _prefs.setString('lang', lang);
+    notifyListeners();
+  }
+
+  /// First-run screens seen (language picked, how-it-works read).
+  bool get onboarded => _prefs.getBool('onboarded') ?? false;
+
+  Future<void> setOnboarded(bool done) async {
+    await _prefs.setBool('onboarded', done);
+    notifyListeners();
+  }
+
+  /// Follows the phone unless the farmer picks light or dark in About.
+  ThemeMode get themeMode =>
+      ThemeMode.values.asNameMap()[_prefs.getString('theme')] ?? ThemeMode.system;
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    await _prefs.setString('theme', mode.name);
     notifyListeners();
   }
 }

@@ -54,14 +54,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
               prefixIcon: const Icon(IconlyLight.search),
               hintText: s.t('library_search', {'n': '${labels.length}'}),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: context.tones.card,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: kLine),
+                borderSide: BorderSide(color: context.tones.line),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: kLine),
+                borderSide: BorderSide(color: context.tones.line),
               ),
             ),
           ),
@@ -137,9 +137,9 @@ class _ConditionTile extends StatelessWidget {
         title: Text(services.advice.displayName(label, lang), style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(subtitle),
         trailing: viral
-            ? Pill(text: s.t('tag_virus'), colors: OutcomeColors.disease)
+            ? Pill(text: s.t('tag_virus'), colors: context.tones.disease)
             : healthy
-                ? Pill(text: s.t('tag_healthy'), colors: OutcomeColors.healthy)
+                ? Pill(text: s.t('tag_healthy'), colors: context.tones.healthy)
                 : const Icon(IconlyLight.arrowRight2),
         onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ConditionScreen(label: label))),
       ),
@@ -161,7 +161,7 @@ class ConditionScreen extends StatelessWidget {
     final name = services.advice.displayName(label, lang);
     final viral = viralClasses.contains(label);
     final healthy = isHealthy(label);
-    final colors = healthy ? OutcomeColors.healthy : OutcomeColors.disease;
+    final colors = healthy ? context.tones.healthy : context.tones.disease;
 
     return Scaffold(
       appBar: AppBar(title: Text(s.t('crop_${cropOf(label).name}'))),
@@ -175,8 +175,8 @@ class ConditionScreen extends StatelessWidget {
               Text(name, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: colors.$2)),
               const SizedBox(height: 8),
               Wrap(spacing: 6, children: [
-                if (viral) Pill(text: s.t('tag_virus'), colors: OutcomeColors.disease, icon: IconlyBold.danger),
-                if (healthy) Pill(text: s.t('tag_healthy'), colors: OutcomeColors.healthy, icon: IconlyBold.tickSquare),
+                if (viral) Pill(text: s.t('tag_virus'), colors: context.tones.disease, icon: IconlyBold.danger),
+                if (healthy) Pill(text: s.t('tag_healthy'), colors: context.tones.healthy, icon: IconlyBold.tickSquare),
               ]),
               if (viral) ...[const SizedBox(height: 8), Text(s.t('result_viral_note'))],
             ]),

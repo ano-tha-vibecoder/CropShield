@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 
 import 'services/app_services.dart';
+import 'services/crash_log.dart';
 import 'ui/app.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await CrashLog.install();
+  } catch (_) {
+    // No log is better than no app.
+  }
   runApp(const Bootstrap());
 }
 
@@ -19,8 +25,13 @@ class Bootstrap extends StatefulWidget {
 
 class _BootstrapState extends State<Bootstrap> {
   late final Future<AppServices> _init = () async {
-    final settings = await AppSettings.load();
-    return AppServices.init(settings);
+    try {
+      final settings = await AppSettings.load();
+      return await AppServices.init(settings);
+    } catch (e, st) {
+      CrashLog.instance?.record(e, st, context: 'startup');
+      rethrow;
+    }
   }();
 
   @override
@@ -32,14 +43,14 @@ class _BootstrapState extends State<Bootstrap> {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: buildTheme(),
+          darkTheme: buildTheme(Brightness.dark),
           home: Scaffold(
             body: Center(
               child: snap.hasError
                   ? Padding(
                       padding: const EdgeInsets.all(24),
                       // Plain English on purpose: strings may be what failed to load.
-                      child: Text('CropShield cannot start.\n\n${snap.error}',
-                          textAlign: TextAlign.center),
+                      child: Text('CropShield cannot start.\n\n${snap.error}', textAlign: TextAlign.center),
                     )
                   : const CircularProgressIndicator(),
             ),

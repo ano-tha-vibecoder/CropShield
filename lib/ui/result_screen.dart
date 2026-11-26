@@ -70,23 +70,22 @@ class _ResultScreenState extends State<ResultScreen> {
         subline = s.t('result_possibly', {
           'names': d.ranked.take(2).map((x) => _name(x.label)).join(s.t('or_separator')),
         });
-        tone = OutcomeColors.unsure;
+        tone = context.tones.unsure;
         toneIcon = IconlyBold.infoCircle;
       case Outcome.mostlyHealthy:
         headline = s.t('result_mostly_healthy', {'disease': _name(d.watchFor!)});
         subline = null;
-        tone = OutcomeColors.watch;
+        tone = context.tones.watch;
         toneIcon = IconlyBold.show;
       case Outcome.confusionPair:
-        headline = s.t('result_pair_title',
-            {'a': _name(d.ranked[0].label), 'b': _name(d.ranked[1].label)});
+        headline = s.t('result_pair_title', {'a': _name(d.ranked[0].label), 'b': _name(d.ranked[1].label)});
         subline = s.t('result_pair_body');
-        tone = OutcomeColors.disease;
+        tone = context.tones.disease;
         toneIcon = IconlyBold.danger;
       case Outcome.diagnosis:
         headline = _name(d.top.label);
         subline = isHealthy(d.top.label) ? null : s.t('result_likely');
-        tone = isHealthy(d.top.label) ? OutcomeColors.healthy : OutcomeColors.disease;
+        tone = isHealthy(d.top.label) ? context.tones.healthy : context.tones.disease;
         toneIcon = isHealthy(d.top.label) ? IconlyBold.tickSquare : IconlyBold.danger;
     }
 
@@ -102,8 +101,7 @@ class _ResultScreenState extends State<ResultScreen> {
       appBar: AppBar(
         title: Text(s.t('result_title')),
         actions: [
-          IconButton(
-              tooltip: s.t('share'), icon: const Icon(IconlyLight.send), onPressed: () => _share(headline)),
+          IconButton(tooltip: s.t('share'), icon: const Icon(IconlyLight.send), onPressed: () => _share(headline)),
         ],
       ),
       body: ListView(
@@ -112,7 +110,8 @@ class _ResultScreenState extends State<ResultScreen> {
           if (r.photoPath != null && File(r.photoPath!).existsSync())
             ClipRRect(
               borderRadius: BorderRadius.circular(18),
-              child: Image.file(File(r.photoPath!), height: 220, fit: BoxFit.cover, cacheWidth: 512),
+              child: Image.file(File(r.photoPath!),
+                  height: 220, fit: BoxFit.cover, cacheWidth: 512, semanticLabel: s.t('photo_of_leaf')),
             ),
           const SizedBox(height: 12),
           Container(
@@ -128,18 +127,21 @@ class _ResultScreenState extends State<ResultScreen> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(headline,
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(color: tone.$2, fontWeight: FontWeight.w700)),
+                    child: Semantics(
+                      header: true,
+                      child: Text(headline,
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineSmall
+                              ?.copyWith(color: tone.$2, fontWeight: FontWeight.w700)),
+                    ),
                   ),
                 ]),
                 if (subline != null) ...[const SizedBox(height: 6), Text(subline)],
                 const SizedBox(height: 10),
                 Pill(
                   text: s.t('confidence_label', {'band': s.t('band_${d.band.name}')}),
-                  colors: (Colors.white, bandColors(d.band).$2),
+                  colors: (context.tones.card, context.tones.band(d.band).$2),
                 ),
               ],
             ),
@@ -183,19 +185,16 @@ class _ResultScreenState extends State<ResultScreen> {
             Text(s.t('was_this_correct'), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 4),
             Row(children: [
-              ChoiceChip(
-                  label: Text(s.t('yes')), selected: _flag == true, onSelected: (_) => _setFlag(true)),
+              ChoiceChip(label: Text(s.t('yes')), selected: _flag == true, onSelected: (_) => _setFlag(true)),
               const SizedBox(width: 8),
-              ChoiceChip(
-                  label: Text(s.t('no')), selected: _flag == false, onSelected: (_) => _setFlag(false)),
+              ChoiceChip(label: Text(s.t('no')), selected: _flag == false, onSelected: (_) => _setFlag(false)),
             ]),
             if (_flag != null) Text(s.t('thanks_feedback')),
           ],
           const Divider(height: 32),
           Text(s.t('disclaimer'), style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 4),
-          Text('${s.t('model_version')}: ${r.modelVersion}',
-              style: Theme.of(context).textTheme.bodySmall),
+          Text('${s.t('model_version')}: ${r.modelVersion}', style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
     );
@@ -210,19 +209,23 @@ class _ProbRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(children: [
-          Expanded(flex: 3, child: Text(name)),
-          Expanded(
-            flex: 2,
-            child: LinearProgressIndicator(
-              value: prob,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(99),
-              backgroundColor: kLine,
+        child: MergeSemantics(
+          child: Row(children: [
+            Expanded(flex: 3, child: Text(name)),
+            Expanded(
+              flex: 2,
+              child: ExcludeSemantics(
+                child: LinearProgressIndicator(
+                  value: prob,
+                  minHeight: 8,
+                  borderRadius: BorderRadius.circular(99),
+                  backgroundColor: context.tones.line,
+                ),
+              ),
             ),
-          ),
-          SizedBox(width: 48, child: Text('${(prob * 100).round()}%', textAlign: TextAlign.end)),
-        ]),
+            SizedBox(width: 48, child: Text('${(prob * 100).round()}%', textAlign: TextAlign.end)),
+          ]),
+        ),
       );
 }
 

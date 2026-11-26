@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../core/advice.dart';
-import '../core/decision_policy.dart';
 import '../core/scan_record.dart';
 import 'app.dart';
 
@@ -26,12 +25,6 @@ class Pill extends StatelessWidget {
       );
 }
 
-(Color, Color) bandColors(Band band) => switch (band) {
-      Band.high => OutcomeColors.healthy,
-      Band.medium => OutcomeColors.watch,
-      Band.low => OutcomeColors.unsure,
-    };
-
 /// One saved scan, as shown on Home (recent) and in History.
 class ScanTile extends StatelessWidget {
   const ScanTile({super.key, required this.record, required this.title, required this.subtitle, this.onTap});
@@ -46,29 +39,37 @@ class ScanTile extends StatelessWidget {
     final s = context.s;
     final photo = record.photoPath;
     return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: photo != null && File(photo).existsSync()
-                  ? Image.file(File(photo), width: 52, height: 52, fit: BoxFit.cover, cacheWidth: 104)
-                  : Container(width: 52, height: 52, color: OutcomeColors.unsure.$1),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                const SizedBox(height: 2),
-                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-              ]),
-            ),
-            const SizedBox(width: 8),
-            Pill(text: s.t('band_${record.band.name}'), colors: bandColors(record.band)),
-          ]),
+      child: MergeSemantics(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: photo != null && File(photo).existsSync()
+                    ? Image.file(File(photo), width: 52, height: 52, fit: BoxFit.cover, cacheWidth: 104)
+                    : Container(width: 52, height: 52, color: context.tones.unsure.$1),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              // Short on screen; screen readers say "Confidence: High".
+              Semantics(
+                label: s.t('confidence_label', {'band': s.t('band_${record.band.name}')}),
+                child: ExcludeSemantics(
+                  child: Pill(text: s.t('band_${record.band.name}'), colors: context.tones.band(record.band)),
+                ),
+              ),
+            ]),
+          ),
         ),
       ),
     );
@@ -97,8 +98,7 @@ class AdviceCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 10, bottom: 4),
               child: Text(s.t(key), style: text.titleSmall),
             ),
-            for (final i in items)
-              Padding(padding: const EdgeInsets.only(bottom: 2), child: Text('•  $i')),
+            for (final i in items) Padding(padding: const EdgeInsets.only(bottom: 2), child: Text('•  $i')),
           ];
 
     return Card(

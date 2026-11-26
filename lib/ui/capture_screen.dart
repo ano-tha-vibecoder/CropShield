@@ -10,6 +10,7 @@ import '../core/labels.dart';
 import '../core/preprocess.dart';
 import '../core/quality_check.dart';
 import '../core/scan_record.dart';
+import '../services/crash_log.dart';
 import 'app.dart';
 import 'result_screen.dart';
 
@@ -27,6 +28,7 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
   CameraController? _controller;
   bool _cameraFailed = false;
   bool _busy = false;
+  bool _torch = false;
 
   @override
   void initState() {
@@ -57,13 +59,17 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
   Future<void> _startCamera() async {
     try {
       final cameras = await availableCameras();
-      final back = cameras.firstWhere((c) => c.lensDirection == CameraLensDirection.back,
-          orElse: () => cameras.first);
+      final back = cameras.firstWhere((c) => c.lensDirection == CameraLensDirection.back, orElse: () => cameras.first);
       // Medium (~720x480) is plenty: the model sees 128 px, and a small
       // photo keeps decode time low on 2 GB phones.
-      final c = CameraController(back, ResolutionPreset.medium,
-          enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
+      final c =
+          CameraController(back, ResolutionPreset.medium, enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
       await c.initialize();
+      // Auto flash bleaches leaf colour and lesions; the torch button gives
+      // steady light instead when it is too dark.
+      try {
+        await c.setFlashMode(FlashMode.off);
+      } catch (_) {}
       if (!mounted) {
         await c.dispose();
         return;
@@ -71,10 +77,33 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
       setState(() {
         _controller = c;
         _cameraFailed = false;
+        _torch = false;
       });
     } catch (_) {
       if (mounted) setState(() => _cameraFailed = true);
     }
+  }
+
+  Future<void> _toggleTorch() async {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized) return;
+    try {
+      await c.setFlashMode(_torch ? FlashMode.off : FlashMode.torch);
+      setState(() => _torch = !_torch);
+    } catch (_) {
+      // Phones without a flash: the button just does nothing.
+    }
+  }
+
+  /// Focus and meter on the tapped spot, e.g. the lesion, not the soil.
+  Future<void> _focusAt(Offset at, Size size) async {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized) return;
+    final point = Offset(at.dx / size.width, at.dy / size.height);
+    try {
+      if (c.value.focusPointSupported) await c.setFocusPoint(point);
+      if (c.value.exposurePointSupported) await c.setExposurePoint(point);
+    } catch (_) {}
   }
 
   Future<void> _takePhoto() async {
@@ -84,21 +113,21 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
     try {
       final file = await c.takePicture();
       await _process(await file.readAsBytes(), cameraBox: true);
-    } catch (e) {
-      _fail(e);
+    } catch (e, st) {
+      _fail(e, st);
     }
   }
 
   Future<void> _pickFromGallery() async {
     if (_busy) return;
-    final picked = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600, imageQuality: 95);
+    final picked =
+        await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600, imageQuality: 95);
     if (picked == null) return;
     setState(() => _busy = true);
     try {
       await _process(await picked.readAsBytes(), cameraBox: false);
-    } catch (e) {
-      _fail(e);
+    } catch (e, st) {
+      _fail(e, st);
     }
   }
 
@@ -148,10 +177,15 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(s.t(q.tooDark ? 'quality_dark' : 'quality_blurry'),
+            Text(
+                s.t(q.notLeaf
+                    ? 'quality_not_leaf'
+                    : q.tooDark
+                        ? 'quality_dark'
+                        : 'quality_blurry'),
                 style: Theme.of(ctx).textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text(s.t('capture_tips')),
+            Text(s.t(q.notLeaf ? 'quality_not_leaf_body' : 'capture_tips')),
             const SizedBox(height: 16),
             FilledButton(onPressed: () => Navigator.pop(ctx, false), child: Text(s.t('retake'))),
             TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(s.t('use_anyway'))),
@@ -162,8 +196,9 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
     return answer ?? false;
   }
 
-  void _fail(Object e) {
+  void _fail(Object e, StackTrace st) {
     debugPrint('scan failed: $e');
+    CrashLog.instance?.record(e, st, context: 'scan');
     if (!mounted) return;
     setState(() => _busy = false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.s.t('scan_failed'))));
@@ -186,7 +221,16 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
               Expanded(
                 child: Center(
                   child: c != null && c.value.isInitialized
-                      ? CameraPreview(c, child: const _FramingBox())
+                      ? CameraPreview(
+                          c,
+                          child: LayoutBuilder(
+                            builder: (context, box) => GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTapDown: (d) => _focusAt(d.localPosition, box.biggest),
+                              child: const _FramingBox(),
+                            ),
+                          ),
+                        )
                       : _cameraFailed
                           ? Padding(
                               padding: const EdgeInsets.all(24),
@@ -214,7 +258,14 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
                         icon: const Icon(IconlyBold.camera),
                         onPressed: _busy || c == null ? null : _takePhoto,
                       ),
-                      const SizedBox(width: 56),
+                      IconButton.filledTonal(
+                        tooltip: s.t(_torch ? 'torch_off' : 'torch_on'),
+                        isSelected: _torch,
+                        iconSize: 32,
+                        icon: const Icon(Icons.flashlight_off_outlined),
+                        selectedIcon: const Icon(Icons.flashlight_on),
+                        onPressed: _busy || c == null ? null : _toggleTorch,
+                      ),
                     ],
                   ),
                 ),
@@ -222,16 +273,19 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
             ],
           ),
           if (_busy)
-            ColoredBox(
-              color: Colors.black54,
-              child: Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 12),
-                  Text(s.t('analysing'), style: const TextStyle(color: Colors.white)),
-                ]),
-              ),
-            ),
+            Semantics(
+                liveRegion: true,
+                label: s.t('analysing'),
+                child: ColoredBox(
+                  color: Colors.black54,
+                  child: Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 12),
+                      Text(s.t('analysing'), style: const TextStyle(color: Colors.white)),
+                    ]),
+                  ),
+                )),
         ],
       ),
     );

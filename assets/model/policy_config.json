@@ -1,9 +1,9 @@
 {
   "temperature": 1.6,
-  "high": 0.3,
-  "low": 0.3,
-  "healthy_high": 0.92,
+  "high": 0.78,
+  "low": 0.73,
+  "healthy_high": 0.95,
   "watch_threshold": 0.2,
   "pair_min_second": 0.1,
-  "calibrated_on": "val (8569 images), variant fp16"
+  "calibrated_on": "test_probs.npz half A (2806 images, train look-alikes removed), variant fp16"
 }
