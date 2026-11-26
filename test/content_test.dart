@@ -61,4 +61,15 @@ void main() {
       expect(keys.difference(en), isEmpty, reason: lang);
     }
   });
+
+  test('translations keep exactly the English {placeholders}', () {
+    final en = (jsonDecode(File('assets/i18n/en.json').readAsStringSync()) as Map).cast<String, String>();
+    Set<String> holes(String s) => RegExp(r'\{(\w+)\}').allMatches(s).map((m) => m.group(1)!).toSet();
+    for (final lang in ['sn', 'nd']) {
+      final t = (jsonDecode(File('assets/i18n/$lang.json').readAsStringSync()) as Map).cast<String, String>();
+      for (final e in t.entries.where((e) => !e.key.startsWith('@@'))) {
+        expect(holes(e.value), holes(en[e.key]!), reason: '$lang ${e.key}');
+      }
+    }
+  });
 }
