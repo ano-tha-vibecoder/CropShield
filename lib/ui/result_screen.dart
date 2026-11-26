@@ -9,7 +9,10 @@ import '../core/labels.dart';
 import '../core/field_check.dart';
 import '../core/field_report.dart';
 import '../core/scan_record.dart';
+import '../core/speech_script.dart';
+import '../core/strings.dart';
 import '../core/treatment.dart';
+import '../services/voice.dart';
 import 'app.dart';
 import 'field_check_screen.dart';
 import 'treatment_sheet.dart';
@@ -47,6 +50,38 @@ class _ResultScreenState extends State<ResultScreen> {
         if (mounted) setState(() => _session = l);
       });
     }
+  }
+
+  VoiceReadout? _voice;
+
+  @override
+  void dispose() {
+    _voice?.stop();
+    super.dispose();
+  }
+
+  Future<void> _readAloud() async {
+    final services = Services.of(context);
+    final voice = _voice = services.voice;
+    if (voice.speaking.value) return voice.stop();
+    final s = context.s;
+    final lang = services.settings.lang;
+    final d = widget.record.toDecision();
+    final advice = d.outcome == Outcome.diagnosis ? services.advice.get(d.top.label, lang) : null;
+    final mode = await voice.speak(
+      parts: resultScript(d, actNow: advice?.actNow ?? const []),
+      lang: lang,
+      strings: s,
+      english: services.settings.english,
+      names: services.advice.displayName,
+    );
+    if (!mounted) return;
+    final note = switch (mode) {
+      VoiceMode.englishFallback => s.t('voice_fallback', {'lang': supportedLanguages[lang] ?? lang}),
+      VoiceMode.unavailable => s.t('voice_unavailable'),
+      _ => null,
+    };
+    if (note != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
   }
 
   Future<void> _logTreatment() async {
@@ -138,6 +173,14 @@ class _ResultScreenState extends State<ResultScreen> {
       appBar: AppBar(
         title: Text(s.t('result_title')),
         actions: [
+          ValueListenableBuilder<bool>(
+            valueListenable: services.voice.speaking,
+            builder: (context, speaking, _) => IconButton(
+              tooltip: s.t(speaking ? 'voice_stop' : 'voice_read'),
+              icon: Icon(speaking ? IconlyBold.volumeOff : IconlyLight.volumeUp),
+              onPressed: _readAloud,
+            ),
+          ),
           IconButton(tooltip: s.t('share'), icon: const Icon(IconlyLight.send), onPressed: () => _share(headline)),
         ],
       ),

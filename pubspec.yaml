@@ -19,6 +19,8 @@ dependencies:
   share_plus: ^10.0.0
   shared_preferences: ^2.3.2
   iconly_plus: ^1.0.7
+  flutter_tts: ^4.2.5
+  audioplayers: ^6.8.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -30,3 +32,6 @@ flutter:
     - assets/model/
     - assets/advice/
     - assets/i18n/
+    # Recorded read-aloud clips; see voice/README.md.
+    - assets/voice/sn/
+    - assets/voice/nd/

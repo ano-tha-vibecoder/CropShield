@@ -14,6 +14,7 @@ import '../core/labels.dart';
 import '../core/strings.dart';
 import 'classifier.dart';
 import 'scan_repository.dart';
+import 'voice.dart';
 
 class ModelInfo {
   ModelInfo({required this.version, required this.policy});
@@ -30,6 +31,9 @@ class AppSettings extends ChangeNotifier {
   Strings strings;
 
   String get lang => strings.lang;
+
+  /// English strings, for the read-aloud fallback when a language has no voice.
+  Strings get english => Strings.fromJson('en', _english, _english);
 
   static Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -54,8 +58,7 @@ class AppSettings extends ChangeNotifier {
   }
 
   /// Follows the phone unless the farmer picks light or dark in About.
-  ThemeMode get themeMode =>
-      ThemeMode.values.asNameMap()[_prefs.getString('theme')] ?? ThemeMode.system;
+  ThemeMode get themeMode => ThemeMode.values.asNameMap()[_prefs.getString('theme')] ?? ThemeMode.system;
 
   Future<void> setThemeMode(ThemeMode mode) async {
     await _prefs.setString('theme', mode.name);
@@ -104,6 +107,7 @@ class AppServices {
     required this.classifier,
     required this.advice,
     required this.scans,
+    required this.voice,
   });
 
   final AppSettings settings;
@@ -112,6 +116,7 @@ class AppServices {
   final Classifier classifier;
   final AdviceRepository advice;
   final ScanRepository scans;
+  final VoiceReadout voice;
 
   static Future<AppServices> init(AppSettings settings) async {
     final labels = LabelSet.parse(await rootBundle.loadString('assets/model/labels.txt'));
@@ -126,6 +131,7 @@ class AppServices {
       classifier: classifier,
       advice: await AdviceRepository.load(),
       scans: await ScanRepository.open(),
+      voice: await VoiceReadout.load(),
     );
   }
 }

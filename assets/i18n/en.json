@@ -149,5 +149,22 @@
   "field_add_leaf": "Add leaf {n} of {max}",
   "field_leaves": "Leaves",
   "field_leaf_n": "Leaf {n}",
-  "field_leaf_of": "Leaf {n} of {total} in this field check"
+  "field_leaf_of": "Leaf {n} of {total} in this field check",
+  "voice_read": "Read aloud",
+  "voice_stop": "Stop reading",
+  "voice_fallback": "There is no {lang} voice on this phone yet, so CropShield is reading in English.",
+  "voice_unavailable": "This phone has no voice for reading aloud. Install Google Speech Services from the Play Store.",
+  "voice_unsure": "CropShield is not sure what this is. Please take another photo of one leaf, in daylight.",
+  "voice_mostly_healthy": "The leaf looks mostly healthy.",
+  "voice_watch_for": "But watch for",
+  "voice_one_of_two": "It is one of two diseases that look alike:",
+  "voice_or": "or",
+  "voice_see_officer": "Please ask your AGRITEX extension officer before you spray.",
+  "voice_looks": "The result is:",
+  "voice_likely": "The most likely problem is:",
+  "voice_viral": "This is a virus. No spray can cure it. Remove the sick plants.",
+  "voice_band_high": "CropShield is very sure.",
+  "voice_band_medium": "CropShield is fairly sure.",
+  "voice_act_now": "What to do now:",
+  "voice_guide": "This is a guide, not a lab test."
 }
