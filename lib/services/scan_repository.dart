@@ -1,8 +1,8 @@
 // Local scan history (sqflite) plus the downscaled photos in app-private storage.
 
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
@@ -19,9 +19,10 @@ class ScanRepository {
   final Database _db;
   final Directory _photoDir;
 
-  static Future<ScanRepository> open() async {
+  /// [dbPath] and [photoDir] are for tests; the app uses the defaults.
+  static Future<ScanRepository> open({@visibleForTesting String? dbPath, @visibleForTesting Directory? photoDir}) async {
     final db = await openDatabase(
-      p.join(await getDatabasesPath(), 'cropshield.db'),
+      dbPath ?? p.join(await getDatabasesPath(), 'cropshield.db'),
       version: 3,
       onCreate: (db, _) async {
         await db.execute('''
@@ -52,7 +53,7 @@ class ScanRepository {
         if (from < 3) await db.execute('ALTER TABLE scans ADD COLUMN session_id INTEGER');
       },
     );
-    final dir = Directory(p.join((await getApplicationDocumentsDirectory()).path, 'scans'));
+    final dir = photoDir ?? Directory(p.join((await getApplicationDocumentsDirectory()).path, 'scans'));
     await dir.create(recursive: true);
     return ScanRepository._(db, dir);
   }

@@ -28,12 +28,17 @@ class VoiceReadout {
   VoiceReadout._(this._assets);
 
   final Set<String> _assets;
-  final _tts = FlutterTts();
-  final _player = AudioPlayer();
+  // Created on first use, so screens can be built without the plugins.
+  late final _tts = FlutterTts();
+  late final _player = AudioPlayer();
 
   /// True while something is being read; screens show a stop button.
   final speaking = ValueNotifier<bool>(false);
   int _run = 0;
+
+  /// No clips and no engine set-up: for rendering screens in tests.
+  @visibleForTesting
+  VoiceReadout.silent() : _assets = const {};
 
   static Future<VoiceReadout> load() async {
     final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);

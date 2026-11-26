@@ -21,7 +21,7 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
     primary: dark ? const Color(0xFF7FCB98) : kLeaf,
     surface: tones.paper,
   );
-  return ThemeData(
+  final theme = ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
     scaffoldBackgroundColor: tones.paper,
@@ -31,7 +31,6 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
     appBarTheme: AppBarTheme(
       backgroundColor: tones.paper,
       surfaceTintColor: Colors.transparent,
-      titleTextStyle: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: scheme.onSurface),
     ),
     cardTheme: CardThemeData(
       color: tones.card,
@@ -50,6 +49,14 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
       backgroundColor: tones.card,
       indicatorColor: scheme.primaryContainer,
       surfaceTintColor: Colors.transparent,
+    ),
+  );
+  // Built from the theme's title style so it keeps the platform font
+  // (a bare TextStyle here has no font family).
+  return theme.copyWith(
+    appBarTheme: theme.appBarTheme.copyWith(
+      titleTextStyle:
+          theme.textTheme.titleLarge!.copyWith(fontSize: 22, fontWeight: FontWeight.w700, color: scheme.onSurface),
     ),
   );
 }

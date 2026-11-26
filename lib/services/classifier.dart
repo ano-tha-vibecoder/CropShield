@@ -3,8 +3,8 @@
 // background isolate that borrows the interpreter by address.
 
 import 'dart:isolate';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:tflite_flutter/tflite_flutter.dart';
 
 import '../core/labels.dart';
@@ -31,7 +31,11 @@ class InferenceResult {
 class Classifier {
   Classifier._(this._interpreter, this.outputLength);
 
-  final Interpreter _interpreter;
+  /// No model loaded: for rendering screens in tests, never for scanning.
+  @visibleForTesting
+  Classifier.unloaded(this.outputLength) : _interpreter = null;
+
+  final Interpreter? _interpreter;
   final int outputLength;
 
   static Future<Classifier> load(LabelSet labels) async {
@@ -58,7 +62,7 @@ class Classifier {
   }
 
   Future<InferenceResult> run(Uint8List photoBytes, {required bool cameraBox}) {
-    final address = _interpreter.address;
+    final address = _interpreter!.address;
     final n = outputLength;
     return Isolate.run(() {
       final sw = Stopwatch()..start();
@@ -72,12 +76,12 @@ class Classifier {
 
   /// Runs an already-preprocessed input (used by tests and the parity screen).
   Future<List<double>> runInput(Float32List input) {
-    final address = _interpreter.address;
+    final address = _interpreter!.address;
     final n = outputLength;
     return Isolate.run(() => _infer(address, input, n));
   }
 
-  void close() => _interpreter.close();
+  void close() => _interpreter?.close();
 }
 
 List<double> _infer(int address, Float32List input, int n) {
