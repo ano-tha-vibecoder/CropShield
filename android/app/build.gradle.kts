@@ -1,8 +1,9 @@
 import java.io.FileInputStream
 import java.util.Properties
 
-// Release signing: read from android/key.properties (never commit it). Without it, the
-// release build falls back to the debug key so local builds still work.
+// Release signing: read from android/key.properties (never commit it). A release build
+// without it fails, so a debug-signed APK can never reach users; pass
+// -PallowDebugSigning=true for a local test build.
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) load(FileInputStream(keystorePropertiesFile))
@@ -15,9 +16,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val allowDebugSigning = providers.gradleProperty("allowDebugSigning").orNull == "true"
+
 android {
     namespace = "zw.cropshield.cropshield"
-    compileSdk = flutter.compileSdkVersion
+    // Google Play requires API 36 for new apps and updates from 31 Aug 2026.
+    compileSdk = maxOf(flutter.compileSdkVersion, 36)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -26,13 +30,11 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Permanent once published on Play: never change it.
         applicationId = "zw.cropshield.cropshield"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         // tflite_flutter and camera need API 24+.
         minSdk = maxOf(flutter.minSdkVersion, 24)
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = maxOf(flutter.targetSdkVersion, 36)
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
@@ -53,10 +55,31 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(
-                if (keystorePropertiesFile.exists()) "release" else "debug"
+                if (keystorePropertiesFile.exists() || !allowDebugSigning) "release" else "debug"
             )
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+    }
+
+    packaging {
+        jniLibs {
+            // We never create a GPU delegate (classifier.dart runs on CPU threads);
+            // dropping it saves ~3.4 MB per ABI.
+            excludes += "**/libtensorflowlite_gpu_jni.so"
+        }
+    }
+}
+
+// Fail early with a clear message instead of a cryptic "keystore not set" error.
+gradle.taskGraph.whenReady {
+    val releasing = allTasks.any { it.project == project && it.name.contains("Release") }
+    if (releasing && !keystorePropertiesFile.exists() && !allowDebugSigning) {
+        throw GradleException(
+            "Release build needs android/key.properties (see app/README.md). " +
+                "For a local test build only, add -PallowDebugSigning=true."
+        )
     }
 }
 
