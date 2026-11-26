@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../core/scan_record.dart';
+import '../core/treatment.dart';
 
 /// Tentative cap from the spec; oldest scans and their photos are dropped.
 const kHistoryCap = 500;
@@ -21,8 +22,9 @@ class ScanRepository {
   static Future<ScanRepository> open() async {
     final db = await openDatabase(
       p.join(await getDatabasesPath(), 'cropshield.db'),
-      version: 1,
-      onCreate: (db, _) => db.execute('''
+      version: 2,
+      onCreate: (db, _) async {
+        await db.execute('''
         CREATE TABLE scans (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           timestamp INTEGER NOT NULL,
@@ -39,12 +41,31 @@ class ScanRepository {
           lon REAL,
           user_flag INTEGER,
           synced INTEGER NOT NULL DEFAULT 0
-        )'''),
+        )''');
+        await _createTreatments(db);
+      },
+      // v2: spray log and follow-up reminders.
+      onUpgrade: (db, from, _) async {
+        if (from < 2) await _createTreatments(db);
+      },
     );
     final dir = Directory(p.join((await getApplicationDocumentsDirectory()).path, 'scans'));
     await dir.create(recursive: true);
     return ScanRepository._(db, dir);
   }
+
+  static Future<void> _createTreatments(Database db) => db.execute('''
+        CREATE TABLE treatments (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          scan_id INTEGER NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+          timestamp INTEGER NOT NULL,
+          action TEXT NOT NULL,
+          product TEXT NOT NULL DEFAULT '',
+          note TEXT NOT NULL DEFAULT '',
+          follow_up_at INTEGER,
+          follow_up_done INTEGER NOT NULL DEFAULT 0,
+          synced INTEGER NOT NULL DEFAULT 0
+        )''');
 
   Future<String> savePhoto(Uint8List jpeg, DateTime when) async {
     final file = File(p.join(_photoDir.path, '${when.millisecondsSinceEpoch}.jpg'));
@@ -64,6 +85,50 @@ class ScanRepository {
   Future<void> setFlag(int id, bool correct) =>
       _db.update('scans', {'user_flag': correct ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
 
+  Future<ScanRecord?> byId(int id) async {
+    final rows = await _db.query('scans', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : ScanRecord.fromRow(rows.first);
+  }
+
+  Future<Treatment> addTreatment(Treatment t) async {
+    final id = await _db.insert('treatments', t.toRow());
+    return Treatment.fromRow({...t.toRow(), 'id': id});
+  }
+
+  Future<List<Treatment>> treatmentsFor(int scanId) async => [
+        for (final row
+            in await _db.query('treatments', where: 'scan_id = ?', whereArgs: [scanId], orderBy: 'timestamp DESC'))
+          Treatment.fromRow(row)
+      ];
+
+  /// Every treatment, grouped by the scan it belongs to.
+  Future<Map<int, List<Treatment>>> treatmentsByScan() async {
+    final out = <int, List<Treatment>>{};
+    for (final row in await _db.query('treatments', orderBy: 'timestamp DESC')) {
+      final t = Treatment.fromRow(row);
+      out.putIfAbsent(t.scanId, () => []).add(t);
+    }
+    return out;
+  }
+
+  /// Follow-ups whose day has come, oldest first, with the scan they follow.
+  Future<List<(Treatment, ScanRecord)>> dueFollowUps(DateTime now) async {
+    final rows = await _db.query('treatments',
+        where: 'follow_up_at IS NOT NULL AND follow_up_done = 0 AND follow_up_at <= ?',
+        whereArgs: [now.millisecondsSinceEpoch],
+        orderBy: 'follow_up_at');
+    final out = <(Treatment, ScanRecord)>[];
+    for (final row in rows) {
+      final t = Treatment.fromRow(row);
+      final scan = await byId(t.scanId);
+      if (scan != null) out.add((t, scan));
+    }
+    return out;
+  }
+
+  Future<void> setFollowUpDone(int treatmentId) =>
+      _db.update('treatments', {'follow_up_done': 1}, where: 'id = ?', whereArgs: [treatmentId]);
+
   Future<void> _prune() async {
     final old = await _db.query('scans',
         columns: ['id', 'photo_path'], orderBy: 'timestamp DESC', limit: -1, offset: kHistoryCap);
@@ -73,6 +138,7 @@ class ScanRepository {
         final f = File(path);
         if (await f.exists()) await f.delete();
       }
+      await _db.delete('treatments', where: 'scan_id = ?', whereArgs: [row['id']]);
       await _db.delete('scans', where: 'id = ?', whereArgs: [row['id']]);
     }
   }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:iconly_plus/iconly_plus.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/decision_policy.dart';
+import '../core/field_report.dart';
 import '../core/labels.dart';
 import '../core/scan_record.dart';
 import 'app.dart';
@@ -26,12 +28,46 @@ class _HistoryScreenState extends State<HistoryScreen> {
     _scans ??= Services.of(context).scans.all();
   }
 
+  /// Text summary for the extension officer, shared through any app.
+  Future<void> _shareReport() async {
+    final s = context.s;
+    final days = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(s.t('report_pick_period'), style: Theme.of(ctx).textTheme.titleMedium),
+          ),
+          for (final d in [7, 30, 90])
+            ListTile(title: Text(s.t('report_last_days', {'n': '$d'})), onTap: () => Navigator.pop(ctx, d)),
+        ]),
+      ),
+    );
+    if (days == null || !mounted) return;
+    final services = Services.of(context);
+    final now = DateTime.now();
+    final report = buildFieldReport(
+      scans: await services.scans.all(),
+      treatments: await services.scans.treatmentsByScan(),
+      s: s,
+      name: (l) => services.advice.displayName(l, services.settings.lang),
+      from: DateTime(now.year, now.month, now.day).subtract(Duration(days: days - 1)),
+      to: now,
+      modelVersion: services.model.version,
+    );
+    await Share.share(report, subject: s.t('report_title'));
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.s;
     final services = Services.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(s.t('history_title'))),
+      appBar: AppBar(title: Text(s.t('history_title')), actions: [
+        IconButton(tooltip: s.t('report_share'), icon: const Icon(IconlyLight.send), onPressed: _shareReport),
+      ]),
       body: FutureBuilder<List<ScanRecord>>(
         future: _scans,
         builder: (context, snap) {
@@ -77,8 +113,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       : services.advice.displayName(r.top1Class, services.settings.lang),
                   subtitle: '${s.t('crop_${r.crop}')} · ${formatScanDate(r.timestamp)}',
                   onTap: () async {
-                    await Navigator.push(
-                        context, MaterialPageRoute(builder: (_) => ResultScreen(record: r)));
+                    await Navigator.push(context, MaterialPageRoute(builder: (_) => ResultScreen(record: r)));
                     setState(() => _scans = services.scans.all());
                   },
                 ),

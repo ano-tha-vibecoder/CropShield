@@ -6,8 +6,11 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/decision_policy.dart';
 import '../core/labels.dart';
+import '../core/field_report.dart';
 import '../core/scan_record.dart';
+import '../core/treatment.dart';
 import 'app.dart';
+import 'treatment_sheet.dart';
 import 'widgets.dart';
 
 /// Steps 3 and 4: the honest result, then what to do next.
@@ -22,6 +25,29 @@ class ResultScreen extends StatefulWidget {
 
 class _ResultScreenState extends State<ResultScreen> {
   late bool? _flag = widget.record.userFlag;
+  List<Treatment> _treatments = const [];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final id = widget.record.id;
+    if (id != null && _treatments.isEmpty) {
+      Services.of(context).scans.treatmentsFor(id).then((t) {
+        if (mounted) setState(() => _treatments = t);
+      });
+    }
+  }
+
+  Future<void> _logTreatment() async {
+    final t = await showTreatmentSheet(context, widget.record);
+    if (t == null || !mounted) return;
+    setState(() => _treatments = [t, ..._treatments]);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(t.followUpAt == null
+          ? context.s.t('treat_saved')
+          : context.s.t('treat_saved_reminder', {'date': formatScanDate(t.followUpAt!).split(' ').first})),
+    ));
+  }
 
   String _name(String label) {
     final services = Services.of(context);
@@ -178,6 +204,37 @@ class _ResultScreenState extends State<ResultScreen> {
               title: _name(label),
               record: services.advice.get(label, lang),
               initiallyExpanded: adviceLabels.length == 1,
+            ),
+          ],
+          if (r.id != null && d.outcome != Outcome.unsure) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Semantics(
+                    header: true,
+                    child: Text(s.t('treat_section'), style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                  const SizedBox(height: 4),
+                  if (_treatments.isEmpty)
+                    Text(s.t('treat_none'), style: Theme.of(context).textTheme.bodySmall)
+                  else
+                    for (final t in _treatments)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text(treatmentLine(t, s)),
+                      ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      icon: const Icon(IconlyLight.editSquare),
+                      label: Text(s.t('treat_log')),
+                      onPressed: _logTreatment,
+                    ),
+                  ),
+                ]),
+              ),
             ),
           ],
           const SizedBox(height: 16),
