@@ -16,9 +16,13 @@ import 'result_screen.dart';
 
 /// Step 2: photograph one leaf inside the framing box, or import a photo.
 class CaptureScreen extends StatefulWidget {
-  const CaptureScreen({super.key, required this.crop});
+  const CaptureScreen({super.key, required this.crop, this.sessionId, this.leafNumber = 1});
 
   final Crop crop;
+
+  /// Set when this photo is another leaf of a field check.
+  final int? sessionId;
+  final int leafNumber;
 
   @override
   State<CaptureScreen> createState() => _CaptureScreenState();
@@ -160,6 +164,7 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
       watchFor: decision.watchFor,
       modelVersion: services.model.version,
       photoPath: photoPath,
+      sessionId: widget.sessionId,
     ));
     if (!mounted) return;
     setState(() => _busy = false);
@@ -209,7 +214,11 @@ class _CaptureScreenState extends State<CaptureScreen> with WidgetsBindingObserv
     final s = context.s;
     final c = _controller;
     return Scaffold(
-      appBar: AppBar(title: Text(s.t('crop_${widget.crop.name}'))),
+      appBar: AppBar(
+        title: Text(widget.sessionId == null
+            ? s.t('crop_${widget.crop.name}')
+            : s.t('field_capture_title', {'crop': s.t('crop_${widget.crop.name}'), 'n': '${widget.leafNumber}'})),
+      ),
       body: Stack(
         children: [
           Column(

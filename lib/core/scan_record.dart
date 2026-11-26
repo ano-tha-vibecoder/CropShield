@@ -22,6 +22,7 @@ class ScanRecord {
     this.lon,
     this.userFlag,
     this.synced = false,
+    this.sessionId,
   });
 
   final int? id;
@@ -42,6 +43,9 @@ class ScanRecord {
   final bool? userFlag;
   final bool synced;
 
+  /// Leaves checked together share this (the first leaf's id); null = single leaf.
+  final int? sessionId;
+
   Decision toDecision() => Decision(outcome: outcome, band: band, ranked: top3, watchFor: watchFor);
 
   Map<String, Object?> toRow() => {
@@ -60,6 +64,7 @@ class ScanRecord {
         'lon': lon,
         'user_flag': userFlag == null ? null : (userFlag! ? 1 : 0),
         'synced': synced ? 1 : 0,
+        'session_id': sessionId,
       };
 
   factory ScanRecord.fromRow(Map<String, Object?> r) => ScanRecord(
@@ -69,8 +74,7 @@ class ScanRecord {
         top1Class: r['top1_class'] as String,
         top1Prob: (r['top1_prob'] as num).toDouble(),
         top3: [
-          for (final j in jsonDecode(r['top3_json'] as String) as List)
-            Ranked.fromJson(j as Map<String, dynamic>)
+          for (final j in jsonDecode(r['top3_json'] as String) as List) Ranked.fromJson(j as Map<String, dynamic>)
         ],
         band: Band.values.byName(r['band'] as String),
         outcome: Outcome.values.byName(r['outcome'] as String),
@@ -81,9 +85,10 @@ class ScanRecord {
         lon: (r['lon'] as num?)?.toDouble(),
         userFlag: r['user_flag'] == null ? null : r['user_flag'] == 1,
         synced: r['synced'] == 1,
+        sessionId: r['session_id'] as int?,
       );
 
-  ScanRecord copyWith({int? id, bool? userFlag}) => ScanRecord(
+  ScanRecord copyWith({int? id, bool? userFlag, int? sessionId}) => ScanRecord(
         id: id ?? this.id,
         timestamp: timestamp,
         crop: crop,
@@ -99,5 +104,6 @@ class ScanRecord {
         lon: lon,
         userFlag: userFlag ?? this.userFlag,
         synced: synced,
+        sessionId: sessionId ?? this.sessionId,
       );
 }

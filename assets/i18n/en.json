@@ -135,5 +135,19 @@
   "report_scans": "Scans (newest first):",
   "report_flag_correct": "farmer says correct",
   "report_flag_wrong": "farmer says wrong",
-  "report_footer": "Made with CropShield (model {model}) on the farmer's phone. CropShield is a guide, not a lab test."
+  "report_footer": "Made with CropShield (model {model}) on the farmer's phone. CropShield is a guide, not a lab test.",
+  "field_check_another": "Check another leaf",
+  "field_check_another_why": "Checking 3 to 5 leaves from different plants shows how far the problem has spread.",
+  "field_capture_title": "{crop}: leaf {n}",
+  "field_title": "Field check",
+  "field_disease_on": "{name} on {n} of {total} leaves",
+  "field_all_healthy": "All {n} leaves look healthy",
+  "field_healthy_some_unclear": "{n} leaves look healthy, {u} not clear",
+  "field_unsure": "Not sure on any leaf - retake the photos",
+  "field_counts": "{total} leaves checked: {diseased} with disease, {healthy} healthy, {unsure} not clear.",
+  "field_also": "Also seen: {name} on {n} leaves",
+  "field_add_leaf": "Add leaf {n} of {max}",
+  "field_leaves": "Leaves",
+  "field_leaf_n": "Leaf {n}",
+  "field_leaf_of": "Leaf {n} of {total} in this field check"
 }

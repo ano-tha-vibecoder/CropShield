@@ -22,7 +22,7 @@ class ScanRepository {
   static Future<ScanRepository> open() async {
     final db = await openDatabase(
       p.join(await getDatabasesPath(), 'cropshield.db'),
-      version: 2,
+      version: 3,
       onCreate: (db, _) async {
         await db.execute('''
         CREATE TABLE scans (
@@ -40,13 +40,16 @@ class ScanRepository {
           lat REAL,
           lon REAL,
           user_flag INTEGER,
-          synced INTEGER NOT NULL DEFAULT 0
+          synced INTEGER NOT NULL DEFAULT 0,
+          session_id INTEGER
         )''');
         await _createTreatments(db);
       },
       // v2: spray log and follow-up reminders.
       onUpgrade: (db, from, _) async {
         if (from < 2) await _createTreatments(db);
+        // v3: leaves checked together (multi-leaf field check).
+        if (from < 3) await db.execute('ALTER TABLE scans ADD COLUMN session_id INTEGER');
       },
     );
     final dir = Directory(p.join((await getApplicationDocumentsDirectory()).path, 'scans'));
@@ -88,6 +91,20 @@ class ScanRepository {
   Future<ScanRecord?> byId(int id) async {
     final rows = await _db.query('scans', where: 'id = ?', whereArgs: [id]);
     return rows.isEmpty ? null : ScanRecord.fromRow(rows.first);
+  }
+
+  /// Every leaf of a field check, first leaf first.
+  Future<List<ScanRecord>> session(int sessionId) async => [
+        for (final row in await _db.query('scans',
+            where: 'session_id = ? OR id = ?', whereArgs: [sessionId, sessionId], orderBy: 'timestamp'))
+          ScanRecord.fromRow(row)
+      ];
+
+  /// Makes [scan] the first leaf of a field check; returns the session id.
+  Future<int> startSession(ScanRecord scan) async {
+    if (scan.sessionId != null) return scan.sessionId!;
+    await _db.update('scans', {'session_id': scan.id}, where: 'id = ?', whereArgs: [scan.id]);
+    return scan.id!;
   }
 
   Future<Treatment> addTreatment(Treatment t) async {

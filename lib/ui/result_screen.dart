@@ -6,10 +6,12 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/decision_policy.dart';
 import '../core/labels.dart';
+import '../core/field_check.dart';
 import '../core/field_report.dart';
 import '../core/scan_record.dart';
 import '../core/treatment.dart';
 import 'app.dart';
+import 'field_check_screen.dart';
 import 'treatment_sheet.dart';
 import 'widgets.dart';
 
@@ -27,6 +29,9 @@ class _ResultScreenState extends State<ResultScreen> {
   late bool? _flag = widget.record.userFlag;
   List<Treatment> _treatments = const [];
 
+  /// Every leaf of this scan's field check (just this one when single).
+  List<ScanRecord> _session = const [];
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -34,6 +39,12 @@ class _ResultScreenState extends State<ResultScreen> {
     if (id != null && _treatments.isEmpty) {
       Services.of(context).scans.treatmentsFor(id).then((t) {
         if (mounted) setState(() => _treatments = t);
+      });
+    }
+    final session = widget.record.sessionId;
+    if (session != null && _session.isEmpty) {
+      Services.of(context).scans.session(session).then((l) {
+        if (mounted) setState(() => _session = l);
       });
     }
   }
@@ -133,6 +144,10 @@ class _ResultScreenState extends State<ResultScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
+          if (_session.length > 1) ...[
+            _FieldCheckCard(leaves: _session, current: r),
+            const SizedBox(height: 12),
+          ],
           if (r.photoPath != null && File(r.photoPath!).existsSync())
             ClipRRect(
               borderRadius: BorderRadius.circular(18),
@@ -204,6 +219,18 @@ class _ResultScreenState extends State<ResultScreen> {
               title: _name(label),
               record: services.advice.get(label, lang),
               initiallyExpanded: adviceLabels.length == 1,
+            ),
+          ],
+          if (r.id != null && (_session.isEmpty ? 1 : _session.length) < kMaxLeavesPerCheck) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              icon: const Icon(IconlyLight.plus),
+              label: Text(s.t('field_check_another')),
+              onPressed: () => checkAnotherLeaf(context, r),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(s.t('field_check_another_why'), style: Theme.of(context).textTheme.bodySmall),
             ),
           ],
           if (r.id != null && d.outcome != Outcome.unsure) ...[
@@ -296,4 +323,30 @@ class _Banner extends StatelessWidget {
         margin: const EdgeInsets.only(top: 12),
         child: ListTile(leading: Icon(icon), title: Text(text)),
       );
+}
+
+/// "Leaf 2 of 3 in this field check" with the check's running answer.
+class _FieldCheckCard extends StatelessWidget {
+  const _FieldCheckCard({required this.leaves, required this.current});
+
+  final List<ScanRecord> leaves;
+  final ScanRecord current;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.s;
+    final sum = FieldCheckSummary.of([for (final r in leaves) r.toDecision()]);
+    final tone = fieldCheckTone(context, sum);
+    final n = leaves.indexWhere((r) => r.id == current.id) + 1;
+    return Card(
+      child: ListTile(
+        leading: Icon(IconlyBold.category, color: tone.$2),
+        title: Text(fieldCheckHeadline(context, sum), style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(s.t('field_leaf_of', {'n': '$n', 'total': '${leaves.length}'})),
+        trailing: const Icon(IconlyLight.arrowRight2),
+        onTap: () =>
+            Navigator.push(context, MaterialPageRoute(builder: (_) => FieldCheckScreen(sessionId: current.sessionId!))),
+      ),
+    );
+  }
 }
